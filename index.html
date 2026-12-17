@@ -239,8 +239,9 @@
 <script>
 const $=id=>document.getElementById(id);
 /* 버전은 여기 한 곳만 고침. 올릴 때마다 UPDATES 맨 위에 한 줄 추가 */
-const APP_VERSION='v1.0.1';
+const APP_VERSION='v1.0.2';
 const UPDATES=[ // 업데이트 기록
+  {v:'v1.0.2', d:'2026-12-18', t:'선민교회 탭에 \'2026 3부 첫 찬양\' 추가 — 3부 거룩한 땅 예배에서 인도자 말 + 첫 찬양 부분만 (여자 인도자인 주) · 연속재생하면 그 부분만 틀고 다음 주로 넘어감'},
   {v:'v1.0.1', d:'2026-12-18', t:'선민교회 탭에서 \'거룩한 땅 찬양\'(2023년 17개)을 뺌 — 3부 예배 첫 찬양을 넣을 때까지 비워 둠'},
   {v:'v1.0.0', d:'2026-12-16', t:'처음 만듦 — 마이뮤직에서 CCM·설교를 떼어 냄 · 탭: CCM(재생목록 3개 + 찬양팀 채널 11개) / 설교(송태근 목사 23개 · 이상준 목사 2개) / 선민교회(거룩한 땅 찬양)'},
 ];
@@ -322,6 +323,27 @@ const DEF_SERMON=[
 /* 선민교회 (유튜브 @선민교회1969) — v1.0.1에서 '거룩한 땅 찬양'을 빼서 비워 둠 (나중에 3부 예배 첫 찬양을 넣을 자리) */
 const DEF_SUNMIN=[];
 const GONE_SUNMIN=['PLEl6-KaBZEGPCjv0nMrqxlDdAtKW3_kKG']; // 거룩한 땅 찬양 (2023년 17개)
+/* 선민교회 3부 거룩한 땅 예배의 '인도자 말 + 첫 찬양' (여자 인도자인 주만)
+   vid=영상, d=날짜, s~e=구간(초). 소리로 찾고 영상 화면으로 확인함. 연도마다 카드 하나 */
+const SUNMIN_PRAISE=[
+  {vid:'fo3hsxdcu9g', d:'2026.10.04', s:205, e:1158},
+  {vid:'e7IAfMEAzns', d:'2026.10.11', s:189, e:1134},
+  {vid:'QsJYIs31BiY', d:'2026.10.18', s:192, e:1206},
+  {vid:'11LoHzLQFiQ', d:'2026.10.25', s:51,  e:1036},
+  {vid:'DN9OkwnfYOQ', d:'2026.11.01', s:60,  e:1060},
+  {vid:'cbRnktor3Hw', d:'2026.11.15', s:97,  e:1144}, // 추수감사절 — 인도자 말 없이 바로 찬양
+  {vid:'eboVg3Y1clA', d:'2026.12.13', s:240, e:1125},
+  // 남자 인도자라 뺀 주: 11.22 · 11.29 · 12.06 / 11.08은 재생목록에 영상 없음
+];
+function mmss(t){ t=t|0; const h=Math.floor(t/3600), m=Math.floor(t%3600/60), s=t%60; return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s).padStart(2,'0'); }
+function praiseYears(){ return [...new Set(SUNMIN_PRAISE.map(p=>p.d.slice(0,4)))].sort().reverse(); }
+function praiseCardsHtml(){
+  return praiseYears().map(y=>{
+    const list=SUNMIN_PRAISE.filter(p=>p.d.startsWith(y)), last=list[list.length-1];
+    const title=y+' 3부 첫 찬양';
+    return '<div class="plCard" data-local="'+y+'" data-title="'+esc(title)+'"><img class="pcImg" src="https://i.ytimg.com/vi/'+last.vid+'/mqdefault.jpg" loading="lazy" alt=""><div class="pcTitle">'+esc(title)+'</div><div class="pcSub">'+list.length+'개 · 여자 인도자</div></div>';
+  }).join('');
+}
 /* 탭별 재생목록: tab=탭 이름, key=폰에 저장하는 이름, name=화면에 보이는 이름 */
 const PL_GROUPS=[
   {tab:'ccm',   key:'ccmPls',   name:'CCM',     icon:'🎶', def:DEF_CCM},
@@ -430,11 +452,13 @@ function renderTab(){
   c.scrollTop=0;
   const g=groupOf(currentTab);
   const extra=currentTab==='ccm'?chSectionHtml():''; // CCM 탭: 재생목록 아래에 찬양팀 채널
+  const pre=currentTab==='sunmin'?praiseCardsHtml():''; // 선민교회 탭: 3부 첫 찬양 카드 (키 없어도 보임)
   if(!getApiKey()){
-    c.innerHTML='<div class="secError"><b>API 키가 필요해요.</b><br>오른쪽 위 ⚙ 설정에서 키를 넣어주세요.</div>'+extra;
+    if(pre && !getPls(g).length){ c.innerHTML='<div class="plGrid">'+pre+'</div>'; return; }
+    c.innerHTML=(pre?'<div class="plGrid">'+pre+'</div>':'')+'<div class="secError"><b>API 키가 필요해요.</b><br>오른쪽 위 ⚙ 설정에서 키를 넣어주세요.</div>'+extra;
     return;
   }
-  renderPlaylistGrid(getPls(g),g.name,extra);
+  renderPlaylistGrid(getPls(g),g.name,extra,pre);
 }
 
 /* ===== 채널 ===== */
@@ -538,8 +562,8 @@ $('content').addEventListener('click',e=>{
 function btnPairHtml(){
   return '<div class="btnPair"><button class="bYT" title="유튜브에서 재생" aria-label="유튜브에서 재생">▶︎</button><button class="bYM" title="유튜브 뮤직에서 재생" aria-label="유튜브 뮤직에서 재생">♫</button></div>';
 }
-function rowHtml(n,vid,title,artist,thumb){
-  return '<div class="rankRow" data-vid="'+esc(vid)+'" data-title="'+esc(title)+'" data-artist="'+esc(artist)+'" data-thumb="'+esc(thumb||'')+'"><div class="rankNum'+(n<=3?' top':'')+'">'+n+'</div><img class="rankThumb" src="'+esc(thumb||'')+'" loading="lazy" alt=""><div class="rankInfo"><div class="rankTitle">'+esc(title)+'</div><div class="rankArtist">'+esc(artist)+'</div></div>'+btnPairHtml()+'</div>';
+function rowHtml(n,vid,title,artist,thumb,s,e){ // s~e: 영상 안 구간(초). 없으면 0
+  return '<div class="rankRow" data-vid="'+esc(vid)+'" data-title="'+esc(title)+'" data-artist="'+esc(artist)+'" data-thumb="'+esc(thumb||'')+'" data-s="'+(s|0)+'" data-e="'+(e|0)+'"><div class="rankNum'+(n<=3?' top':'')+'">'+n+'</div><img class="rankThumb" src="'+esc(thumb||'')+'" loading="lazy" alt=""><div class="rankInfo"><div class="rankTitle">'+esc(title)+'</div><div class="rankArtist">'+esc(artist)+'</div></div>'+btnPairHtml()+'</div>';
 }
 
 /* ===== 정렬 버튼 3개: 🎧 최근 들은 / 🆕 최근 추가 / 🔤 이름 — 같은 버튼 또 누르면 반대로 ===== */
@@ -568,8 +592,9 @@ function sortGridItems(items, pls, st){
   if(st.desc) arr.reverse();
   return arr;
 }
-async function renderPlaylistGrid(pls, label, extra){
-  const c=$('content');
+async function renderPlaylistGrid(pls, label, extra, pre){
+  const c=$('content'); pre=pre||'';
+  if((!pls || pls.length===0) && pre){ c.innerHTML='<div class="plGrid">'+pre+'</div>'+extra; fillChannels(); return; }
   if(!pls || pls.length===0){ c.innerHTML='<div class="emptyMsg"><div class="big">📂</div>'+esc(label)+'에 재생목록이 없어요.<br><b style="color:var(--acc)">⚙ 설정</b>에서 링크를 추가하세요.</div>'+extra; fillChannels(); return; }
   const seq=viewSeq;
   c.innerHTML='<div class="secLoading">불러오는 중…</div>';
@@ -584,7 +609,7 @@ async function renderPlaylistGrid(pls, label, extra){
     items.forEach(it=>{ const lo=it.snippet&&it.snippet.localized; if(lo&&lo.title) it.snippet.title=lo.title; it.snippet.title=plTitle(it.snippet.title); });
     const sorted=sortGridItems(items, pls, getGridSort());
     let html='<div class="sortBar" id="gridSortBar">'+sortBarHtml(getGridSort())+'</div>';
-    html+='<div class="plGrid">';
+    html+='<div class="plGrid">'+pre;
     sorted.forEach(it=>{
       const sn=it.snippet, th=sn.thumbnails||{};
       const thumb=(th.high||th.medium||th.default||{}).url||'';
@@ -616,7 +641,7 @@ function renderSongList(){
   if(st.desc) arr.reverse();
   curShown=arr;
   let html='';
-  arr.forEach((s,i)=>{ html+=rowHtml(i+1,s.vid,s.title,s.artist,s.thumb); });
+  arr.forEach((s,i)=>{ html+=rowHtml(i+1,s.vid,s.title,s.artist,s.thumb,s.s,s.e); });
   $('plModalList').innerHTML=html||'<div class="secError">영상을 찾지 못했어요.</div>';
   $('plSortBar').innerHTML=sortBarHtml(st);
 }
@@ -626,7 +651,7 @@ async function openPlaylist(plid, title){
   const seq=++plSeq;
   $('pmTitle').textContent=title||'재생목록';
   markPlUsed(plid); // 최근 들은 순 정렬용: 이 재생목록을 연 시간 기록
-  $('pmOpen').dataset.plid=plid;
+  $('pmOpen').dataset.plid=plid; $('pmOpen').style.display='';
   $('plSortBar').innerHTML=sortBarHtml(getSongSort()); $('plSortBar').style.display='flex'; $('plSortBar').style.visibility='hidden';
   curSongs=[]; curShown=[];
   $('plModalList').innerHTML='<div class="secLoading">불러오는 중…</div>';
@@ -657,14 +682,33 @@ async function openPlaylist(plid, title){
     renderSongList();
   }catch(err){ if(seq===plSeq) $('plModalList').innerHTML=errorHtml(err); }
 }
+/* 3부 첫 찬양 목록 열기 (유튜브 재생목록이 아니라 앱에 적어 둔 구간들) */
+function openPraise(year,title){
+  const key='praise:'+year;
+  if($('pmOpen').dataset.plid===key && $('plModal').classList.contains('show')) return;
+  plSeq++;
+  $('pmTitle').textContent=title;
+  markPlUsed(key);
+  $('pmOpen').dataset.plid=key; $('pmOpen').style.display='none'; // 유튜브 뮤직에 이 목록은 없음
+  curSongs=SUNMIN_PRAISE.filter(p=>p.d.startsWith(year)).sort((a,b)=>a.d.localeCompare(b.d)).map((p,i)=>({
+    vid:p.vid, title:p.d+' 3부 첫 찬양', artist:'여자 인도자 · '+mmss(p.s)+' ~ '+mmss(p.e)+' ('+Math.round((p.e-p.s)/60)+'분)',
+    thumb:'https://i.ytimg.com/vi/'+p.vid+'/default.jpg', pos:i, s:p.s, e:p.e }));
+  $('plSortBar').style.display='flex'; $('plSortBar').style.visibility='';
+  $('plModalList').scrollTop=0;
+  renderSongList();
+  $('plModal').classList.add('show');
+}
 function closePlaylist(){ plSeq++; $('plModal').classList.remove('show'); $('pmOpen').dataset.plid=''; }
 function openPlaylistInMusic(plid){ window.location.href='https://music.youtube.com/playlist?list='+encodeURIComponent(plid); }
 
 /* ===== 영상 정보 시트 ===== */
-function goYT(vid,plid){ let u='https://www.youtube.com/watch?v='+vid; if(plid)u+='&list='+encodeURIComponent(plid); window.location.href=u; }
+function goYT(vid,plid,s){ let u='https://www.youtube.com/watch?v='+vid; if(plid)u+='&list='+encodeURIComponent(plid); if(s)u+='&t='+(s|0); window.location.href=u; }
 // 유튜브 뮤직: 재생목록째 넘겨서 앱에서 이어서 나오게 (Premium이면 화면 꺼도 계속)
-function goYM(vid,plid){ let u='https://music.youtube.com/watch?v='+vid; if(plid)u+='&list='+encodeURIComponent(plid); window.location.href=u; }
-function ctxPlid(el){ return (el && el.closest('#plModalList')) ? ($('pmOpen').dataset.plid||'') : ''; }
+function goYM(vid,plid,s){ let u='https://music.youtube.com/watch?v='+vid; if(plid)u+='&list='+encodeURIComponent(plid); if(s)u+='&t='+(s|0); window.location.href=u; }
+function ctxPlid(el){
+  const id=(el && el.closest('#plModalList')) ? ($('pmOpen').dataset.plid||'') : '';
+  return id.startsWith('praise:')?'':id; // 3부 첫 찬양은 유튜브 재생목록이 아님
+}
 function fmtNum(n){
   n=parseInt(n||0,10);
   if(n>=100000000) return Math.floor(n/100000000)+'억회';
@@ -672,9 +716,9 @@ function fmtNum(n){
   return n.toLocaleString('ko')+'회';
 }
 let dtCur=null, dtSeq=0;
-async function openDetail(vid,title,artist,thumb,plid){
+async function openDetail(vid,title,artist,thumb,plid,s,e){
   const seq=++dtSeq;
-  dtCur={vid,title,artist,thumb,plid};
+  dtCur={vid,title,artist,thumb,plid,s:s|0,e:e|0};
   const head='<img class="dtImg" src="https://i.ytimg.com/vi/'+vid+'/hqdefault.jpg" alt="" onerror="this.style.display=\'none\'">'
     +'<div class="dtWrap"><div class="dtTitle">'+esc(title)+'</div><div class="dtArtist">'+esc(artist)+'</div>'
     +'<div class="dtActs"><button class="dtBtn yt" id="dtYT">▶︎ 유튜브</button><button class="dtBtn ym" id="dtYM">♫ 유튜브 뮤직</button></div>'
@@ -705,8 +749,8 @@ function closeDetail(){ dtSeq++; $('dtSheet').classList.remove('show'); }
 $('dtClose').addEventListener('click',closeDetail);
 $('dtBody').addEventListener('click',e=>{
   if(!dtCur) return;
-  if(e.target.closest('#dtYT')){ recordPlay(dtCur.vid,dtCur.title,dtCur.artist,dtCur.thumb); goYT(dtCur.vid,dtCur.plid); }
-  else if(e.target.closest('#dtYM')){ recordPlay(dtCur.vid,dtCur.title,dtCur.artist,dtCur.thumb); goYM(dtCur.vid,dtCur.plid); }
+  if(e.target.closest('#dtYT')){ recordPlay(dtCur.vid,dtCur.title,dtCur.artist,dtCur.thumb); goYT(dtCur.vid,dtCur.plid,dtCur.s); }
+  else if(e.target.closest('#dtYM')){ recordPlay(dtCur.vid,dtCur.title,dtCur.artist,dtCur.thumb); goYM(dtCur.vid,dtCur.plid,dtCur.s); }
   else if(e.target.closest('#dtApp')){
     // 지금 보던 재생목록 안에서 이 영상부터 이어서, 목록이 없으면 이 영상만
     let list=[dtCur];
@@ -718,16 +762,17 @@ $('dtBody').addEventListener('click',e=>{
 
 document.addEventListener('click',e=>{
   const card=e.target.closest('.plCard');
-  if(card){ openPlaylist(card.dataset.plid, card.dataset.title); return; }
+  if(card){ if(card.dataset.local) openPraise(card.dataset.local, card.dataset.title); else openPlaylist(card.dataset.plid, card.dataset.title); return; }
   const row=e.target.closest('.rankRow');
   if(!row || !row.dataset.vid) return;
   const vid=row.dataset.vid, title=row.dataset.title||'', artist=row.dataset.artist||'', thumb=row.dataset.thumb||'';
+  const segS=+row.dataset.s||0, segE=+row.dataset.e||0; // 3부 첫 찬양: 영상 안 구간
   // ▶ = 유튜브 (재생목록 이어재생)
-  if(e.target.closest('.bYT')){ recordPlay(vid,title,artist,thumb); goYT(vid, ctxPlid(row)); return; }
+  if(e.target.closest('.bYT')){ recordPlay(vid,title,artist,thumb); goYT(vid, ctxPlid(row), segS); return; }
   // ♫ = 유튜브 뮤직 (재생목록 이어재생)
-  if(e.target.closest('.bYM')){ recordPlay(vid,title,artist,thumb); goYM(vid, ctxPlid(row)); return; }
+  if(e.target.closest('.bYM')){ recordPlay(vid,title,artist,thumb); goYM(vid, ctxPlid(row), segS); return; }
   // 그 외 줄 탭 = 영상 정보 (앱 안에서 보기)
-  openDetail(vid,title,artist,thumb, ctxPlid(row));
+  openDetail(vid,title,artist,thumb, ctxPlid(row), segS, segE);
 });
 $('pmOpen').addEventListener('click',()=>{ const plid=$('pmOpen').dataset.plid; if(plid)openPlaylistInMusic(plid); });
 $('plModalClose').addEventListener('click',closePlaylist);
@@ -915,7 +960,7 @@ function updInfo(){
 }
 async function playQueue(list,start){
   if(!list||!list.length) return;
-  Q=list.map(s=>({vid:s.vid,title:s.title,artist:s.artist,thumb:s.thumb}));
+  Q=list.map(s=>({vid:s.vid,title:s.title,artist:s.artist,thumb:s.thumb,s:s.s|0,e:s.e|0})); // s~e가 있으면 그 구간만
   QI=Math.min(Math.max(start||0,0),Q.length-1); errRun=0; recordedIdx=-1; wantPlay=true; startSec=0; played=false;
   clearTimeout(errT);
   Store.set('pq',Q); savePos();
@@ -933,7 +978,8 @@ async function startPlayer(){
   } else if(ytLive){ applyVideo(); } // 준비 전이면 onReady에서 마지막에 고른 곡을 틂
 }
 function applyVideo(){
-  const v={videoId:Q[QI].vid,startSeconds:startSec};
+  const it=Q[QI], v={videoId:it.vid,startSeconds:Math.max(startSec,it.s|0)};
+  if(it.e) v.endSeconds=it.e; // 구간 끝에서 멈추면 다음 곡으로
   if(wantPlay) ytP.loadVideoById(v); else ytP.cueVideoById(v); // 이어하기로 되살린 건 ▶를 눌러야 나옴
 }
 function hidePlayer(){
@@ -969,12 +1015,16 @@ function goQ(i){
   QI=i; recordedIdx=-1; startSec=0; played=false; savePos(); updInfo();
   if(ytLive) applyVideo(); else if(wantPlay) startPlayer();
 }
-function onYTState(e){
-  if(e.data===YT.PlayerState.PLAYING){
+function onYTState(ev){
+  if(ev.data===YT.PlayerState.PLAYING){
     setPlayBtn(true); errRun=0; played=true;
     if(recordedIdx!==QI){ recordedIdx=QI; const s=Q[QI]; if(s) recordPlay(s.vid,s.title,s.artist,s.thumb); }
-  } else if(e.data===YT.PlayerState.PAUSED){ setPlayBtn(false); savePos(); }
-  else if(e.data===YT.PlayerState.ENDED){ goQ(QI+1); }
+  } else if(ev.data===YT.PlayerState.PAUSED){
+    const it=Q[QI]; let t=0; try{ t=ytP.getCurrentTime(); }catch(_){}
+    if(it && it.e && t>=it.e-1.5){ goQ(QI+1); return; } // 구간 끝에서 멈춘 것 = 다 들음
+    setPlayBtn(false); savePos();
+  }
+  else if(ev.data===YT.PlayerState.ENDED){ goQ(QI+1); }
 }
 function onYTErr(){
   // 다른 사이트 재생을 막아 둔 영상 등 → 다음 곡으로
