@@ -239,8 +239,9 @@
 <script>
 const $=id=>document.getElementById(id);
 /* 버전은 여기 한 곳만 고침. 올릴 때마다 UPDATES 맨 위에 한 줄 추가 */
-const APP_VERSION='v1.0.0';
+const APP_VERSION='v1.0.1';
 const UPDATES=[ // 업데이트 기록
+  {v:'v1.0.1', d:'2026-12-18', t:'선민교회 탭에서 \'거룩한 땅 찬양\'(2023년 17개)을 뺌 — 3부 예배 첫 찬양을 넣을 때까지 비워 둠'},
   {v:'v1.0.0', d:'2026-12-16', t:'처음 만듦 — 마이뮤직에서 CCM·설교를 떼어 냄 · 탭: CCM(재생목록 3개 + 찬양팀 채널 11개) / 설교(송태근 목사 23개 · 이상준 목사 2개) / 선민교회(거룩한 땅 찬양)'},
 ];
 /* 폰에 저장: 이름 앞에 'mw.'을 붙임 (같은 주소를 쓰는 마이뮤직과 섞이지 않게) */
@@ -318,10 +319,9 @@ const DEF_SERMON=[
   {url:'https://www.youtube.com/playlist?list=PLjmTcXgJLXBZGaxbeVrAKkM1XIK10LzIr'}, // 이상준 목사의 성경탐구 40일 (CGN)
   {url:'https://www.youtube.com/playlist?list=PLdTr_GELHKwzjxauWDZlERv4ukdcYZ1Zw'}, // OBC 성경통독(구약) | 이상준 목사
 ];
-/* 선민교회 (유튜브 @선민교회1969) */
-const DEF_SUNMIN=[
-  {url:'https://www.youtube.com/playlist?list=PLEl6-KaBZEGPCjv0nMrqxlDdAtKW3_kKG'}, // 거룩한 땅 찬양 (3부 예배 찬양)
-];
+/* 선민교회 (유튜브 @선민교회1969) — v1.0.1에서 '거룩한 땅 찬양'을 빼서 비워 둠 (나중에 3부 예배 첫 찬양을 넣을 자리) */
+const DEF_SUNMIN=[];
+const GONE_SUNMIN=['PLEl6-KaBZEGPCjv0nMrqxlDdAtKW3_kKG']; // 거룩한 땅 찬양 (2023년 17개)
 /* 탭별 재생목록: tab=탭 이름, key=폰에 저장하는 이름, name=화면에 보이는 이름 */
 const PL_GROUPS=[
   {tab:'ccm',   key:'ccmPls',   name:'CCM',     icon:'🎶', def:DEF_CCM},
@@ -366,11 +366,15 @@ function getHistory(){
   return histVal;
 }
 /* 저장 버전: 저장 모양이 바뀌면 SAVE_VERSION을 올리고 migrate에 한 단계 추가 */
-const SAVE_VERSION=1;
+const SAVE_VERSION=2;
 function migrate(){
   const v=Store.get('saveVersion',0);
   if(v>=SAVE_VERSION) return;
   // v1: 처음 모양 — 바꿀 것 없음
+  if(v<2){ // 선민교회 목록을 이미 저장해 둔 폰에서도 '거룩한 땅 찬양'을 뺌
+    const cur=Store.get('sunminPls',null);
+    if(cur){ const nx=cleanPls(cur).filter(p=>!GONE_SUNMIN.includes(extractPlaylistId(p.url))); if(nx.length!==cur.length) Store.set('sunminPls',nx); }
+  }
   Store.set('saveVersion',SAVE_VERSION);
 }
 /* 1년 지난 들은 기록 자동 삭제 (앱 켤 때마다 정리) */
