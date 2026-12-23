@@ -239,8 +239,9 @@
 <script>
 const $=id=>document.getElementById(id);
 /* 버전은 여기 한 곳만 고침. 올릴 때마다 UPDATES 맨 위에 한 줄 추가 */
-const APP_VERSION='v1.0.3';
+const APP_VERSION='v1.0.4';
 const UPDATES=[ // 업데이트 기록
+  {v:'v1.0.4', d:'2026-12-23', t:'마이뮤직 Etc에 있던 \'설교\' 재생목록을 설교 탭으로 옮김 — 설교 모두 26개'},
   {v:'v1.0.3', d:'2026-12-23', t:'3부 첫 찬양에 12월 20일(성탄 감사 찬양 축제) 추가 — 모두 8개'},
   {v:'v1.0.2', d:'2026-12-18', t:'선민교회 탭에 \'2026 3부 첫 찬양\' 추가 — 3부 거룩한 땅 예배에서 인도자 말 + 첫 찬양 부분만 (여자 인도자인 주) · 연속재생하면 그 부분만 틀고 다음 주로 넘어감'},
   {v:'v1.0.1', d:'2026-12-18', t:'선민교회 탭에서 \'거룩한 땅 찬양\'(2023년 17개)을 뺌 — 3부 예배 첫 찬양을 넣을 때까지 비워 둠'},
@@ -293,7 +294,8 @@ const DEF_CCM=[
   {url:'https://www.youtube.com/playlist?list=PLzEyMy1AnSImXtr-r1rd0V_b-VlVmc_rv'}, // [CCM] Foreign
   {url:'https://www.youtube.com/playlist?list=PLzEyMy1AnSImGlQE8bT9IypFKn2YfIdHU'}, // [CCM] Praise
 ];
-/* 설교: 마이뮤직 설교 탭에서 옮긴 25개 */
+/* 설교: 마이뮤직 설교 탭에서 옮긴 25개 + 마이뮤직 Etc에서 옮긴 [Etc.] 설교 */
+const ETC_SERMON='https://www.youtube.com/playlist?list=PLzEyMy1AnSImulLM6XaXuByGdbUBnWSpm'; // [Etc.] 설교 (다빈 YouTube)
 const DEF_SERMON=[
   {url:'https://www.youtube.com/playlist?list=PL3pUtc33amhSuNExGMdDTCx4xb9I335ms'}, // 이렇게 기도하라 / 송태근 목사
   {url:'https://www.youtube.com/playlist?list=PL3pUtc33amhRS0Y1LEDQ92pSKMVwspDD9'}, // 신명기 강해 / 송태근 목사
@@ -320,6 +322,7 @@ const DEF_SERMON=[
   {url:'https://www.youtube.com/playlist?list=PL3pUtc33amhTPlJ_du6Oqh6QZlXd9v8Eg'}, // 요엘서 강해 / 송태근 목사
   {url:'https://www.youtube.com/playlist?list=PLjmTcXgJLXBZGaxbeVrAKkM1XIK10LzIr'}, // 이상준 목사의 성경탐구 40일 (CGN)
   {url:'https://www.youtube.com/playlist?list=PLdTr_GELHKwzjxauWDZlERv4ukdcYZ1Zw'}, // OBC 성경통독(구약) | 이상준 목사
+  {url:ETC_SERMON},
 ];
 /* 선민교회 (유튜브 @선민교회1969) — v1.0.1에서 '거룩한 땅 찬양'을 빼서 비워 둠 (나중에 3부 예배 첫 찬양을 넣을 자리) */
 const DEF_SUNMIN=[];
@@ -390,7 +393,7 @@ function getHistory(){
   return histVal;
 }
 /* 저장 버전: 저장 모양이 바뀌면 SAVE_VERSION을 올리고 migrate에 한 단계 추가 */
-const SAVE_VERSION=2;
+const SAVE_VERSION=3;
 function migrate(){
   const v=Store.get('saveVersion',0);
   if(v>=SAVE_VERSION) return;
@@ -398,6 +401,10 @@ function migrate(){
   if(v<2){ // 선민교회 목록을 이미 저장해 둔 폰에서도 '거룩한 땅 찬양'을 뺌
     const cur=Store.get('sunminPls',null);
     if(cur){ const nx=cleanPls(cur).filter(p=>!GONE_SUNMIN.includes(extractPlaylistId(p.url))); if(nx.length!==cur.length) Store.set('sunminPls',nx); }
+  }
+  if(v<3){ // 설교 목록을 이미 저장해 둔 폰에도 [Etc.] 설교를 한 번 덧붙임
+    const cur=Store.get('sermonPls',null);
+    if(cur){ const nx=cleanPls(cur); if(!nx.some(p=>extractPlaylistId(p.url)===extractPlaylistId(ETC_SERMON))) Store.set('sermonPls',[...nx,{url:ETC_SERMON}]); }
   }
   Store.set('saveVersion',SAVE_VERSION);
 }
